@@ -8,7 +8,7 @@
 
 应用支持首次启动 2.4 GHz Wi-Fi 配网、证书校验 HTTPS、SSE 断线续传、电量显示，以及针对 ESP32-C3 内存预算设计的中文结果渲染。完整功能、按键操作、构建、安全说明与真机验收项目见 [`docs/STARIVER_APPLICATION.md`](docs/STARIVER_APPLICATION.md)。
 
-仓库不包含任何私密凭据。用户在配网时填写自己的渡星河 Token；语音识别还需要把个人 SiliconFlow API Key 写入被 Git 忽略的 `main/private_config.h` 后进行私有构建，切勿提交或分发该文件。因此，无密钥的社区预编译镜像本身不会启用语音识别。
+仓库不包含任何私密凭据。首次配网时，用户必须同时填写自己的渡星河 Token 和 SiliconFlow API Key；两项只保存在设备 NVS 中，不会写入源码或固件镜像。因此，社区预编译镜像完成配网后即可启用语音识别，不需要私有重编译。
 
 本项目基于开源的 [FoloToy/ai-passport](https://github.com/FoloToy/ai-passport) 硬件与 BSP 基线。应用已使用 ESP-IDF 5.5.3 完成构建验证；真机硬件验证仍需单独执行。
 

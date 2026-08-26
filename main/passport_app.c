@@ -839,7 +839,7 @@ static void wifi_status(passport_wifi_state_t state, void *user)
     else if(state == PASSPORT_WIFI_FAILED) show_status("Wi-Fi 连接失败", "即将开启工牌配网热点。", COLOR_BAD);
     else if(state == PASSPORT_WIFI_SETUP) {
         s_view = VIEW_SETUP;
-        show_status("首次配网", "1. 手机连接开放热点\nAI-Passport-Setup\n\n2. 配网页会自动弹出\n\n3. 选择 2.4GHz Wi-Fi\n并填写密码", COLOR_TEXT);
+        show_status("首次配网", "1. 手机连接开放热点\nAI-Passport-Setup\n\n2. 配网页会自动弹出\n\n3. 填写 Wi-Fi、Token\n和语音 API Key", COLOR_TEXT);
         s_view = VIEW_SETUP;
     }
     bsp_lvgl_unlock();

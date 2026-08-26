@@ -23,16 +23,11 @@
 #include <string.h>
 #include <time.h>
 
-#if __has_include("private_config.h")
-#include "private_config.h"
-#endif
-#ifndef PASSPORT_DEFAULT_STARIVER_TOKEN
-#define PASSPORT_DEFAULT_STARIVER_TOKEN ""
-#endif
-
 #define WIFI_CONNECTED_BIT BIT0
 #define WIFI_FAILED_BIT    BIT1
 #define WIFI_MAX_RETRIES   5
+#define STARIVER_TOKEN_CAPACITY 512
+#define SILICONFLOW_KEY_CAPACITY 256
 
 static const char *TAG = "passport_wifi";
 static EventGroupHandle_t s_events;
@@ -46,7 +41,8 @@ static httpd_handle_t s_httpd;
 static TaskHandle_t s_dns_task;
 static passport_wifi_status_cb_t s_status_cb;
 static void *s_status_user;
-static char s_token[512] = PASSPORT_DEFAULT_STARIVER_TOKEN;
+static char s_token[STARIVER_TOKEN_CAPACITY];
+static char s_siliconflow_api_key[SILICONFLOW_KEY_CAPACITY];
 
 #define DNS_PORT 53
 #define DNS_HEADER_SIZE 12
@@ -159,9 +155,9 @@ static void load_config(char *ssid, size_t ssid_capacity, char *password, size_t
     if(nvs_open("passport", NVS_READONLY, &nvs) != ESP_OK) return;
     copy_nvs_string(nvs, "ssid", ssid, ssid_capacity);
     copy_nvs_string(nvs, "password", password, password_capacity);
-    char saved_token[sizeof(s_token)] = {0};
-    copy_nvs_string(nvs, "token", saved_token, sizeof(saved_token));
-    if(saved_token[0]) strlcpy(s_token, saved_token, sizeof(s_token));
+    copy_nvs_string(nvs, "token", s_token, sizeof(s_token));
+    copy_nvs_string(nvs, "sf_api_key", s_siliconflow_api_key,
+                    sizeof(s_siliconflow_api_key));
     nvs_close(nvs);
 }
 
@@ -213,6 +209,15 @@ static bool form_value(const char *body, const char *name, char *dst, size_t cap
     return true;
 }
 
+static void trim_ascii_whitespace(char *value)
+{
+    char *start = value;
+    while(*start && isspace((unsigned char)*start)) start++;
+    if(start != value) memmove(value, start, strlen(start) + 1);
+    size_t length = strlen(value);
+    while(length && isspace((unsigned char)value[length - 1])) value[--length] = '\0';
+}
+
 static const char SETUP_HTML[] =
     "<!doctype html><html lang='zh-CN'><meta charset='utf-8'>"
     "<meta name='viewport' content='width=device-width,initial-scale=1'>"
@@ -222,17 +227,29 @@ static const char SETUP_HTML[] =
     "width:100%;padding:13px;border:1px solid #c4b5fd;border-radius:10px;font-size:16px}"
     "button{margin-top:22px;width:100%;padding:14px;border:0;border-radius:10px;"
     "background:#7c3aed;color:white;font-size:17px}.tip{font-size:13px;color:#6b7280}"
-    ".refresh{width:auto;padding:6px 10px;margin:0 0 0 8px;font-size:13px}.hidden{display:none}</style>"
-    "<h1>AI Passport 配网</h1><p>选择附近的 2.4GHz Wi-Fi。保存后工牌会自动重启并直连渡星河。</p>"
+    ".refresh,.copy{width:auto;padding:6px 10px;margin:0 0 0 8px;font-size:13px}"
+    ".credential{margin-top:22px;padding:14px;border:1px solid #ddd6fe;border-radius:12px;background:#fff}"
+    ".credential label{margin-top:0}.urlrow{display:flex;align-items:center;margin:8px 0}"
+    ".urlrow input{font-size:13px;padding:9px}.urlrow .copy{flex:none;margin-top:0}.hidden{display:none}</style>"
+    "<h1>AI Passport 配网</h1><p>选择附近的 2.4GHz Wi-Fi，并填写两个必需的服务凭据。保存后工牌会自动重启并直连渡星河。</p>"
     "<form id='form' method='post' action='/save'><label>附近的 Wi-Fi "
     "<button class='refresh' type='button' onclick='scan()'>重新扫描</button></label>"
     "<select id='networks' required><option value=''>正在扫描…</option></select>"
     "<div id='manualBox' class='hidden'><label>隐藏网络名称</label>"
     "<input id='manual' maxlength='32'></div><input id='ssid' name='ssid' type='hidden'>"
     "<label>Wi-Fi 密码</label><input name='password' type='password' maxlength='64'>"
-    "<details><summary>高级设置</summary><label>新的 Stariver Token（可留空）</label>"
-    "<input name='token' type='password' maxlength='500'><div class='tip'>留空时继续使用刷入固件的凭据。</div>"
-    "</details><button>保存并重启</button></form><p id='status' class='tip'></p>"
+    "<div class='credential'><label>Stariver Token（必填）</label>"
+    "<input name='token' type='password' maxlength='500' required autocomplete='off'>"
+    "<div class='tip'>建议复制下面的网址，在电脑浏览器打开并登录渡星河。按 F12 打开开发者工具，进入 Application/应用 → Local Storage → https://stariver.me，复制 accessToken 的值（不要复制引号）。不要把 Token 发给他人。</div>"
+    "<div class='urlrow'><input id='stariverUrl' value='https://stariver.me/' readonly>"
+    "<button class='copy' type='button' onclick=\"copyUrl('stariverUrl')\">复制网址</button></div></div>"
+    "<div class='credential'><label>SiliconFlow API Key（必填）</label>"
+    "<input name='siliconflow_key' type='password' maxlength='255' required autocomplete='off'>"
+    "<div class='tip'>建议复制下面的网址，在电脑浏览器打开并登录硅基流动，在 API 密钥页面创建并复制以 sk- 开头的 Key。不要把 Key 发给他人。</div>"
+    "<div class='urlrow'><input id='siliconflowUrl' value='https://cloud.siliconflow.cn/account/ak' readonly>"
+    "<button class='copy' type='button' onclick=\"copyUrl('siliconflowUrl')\">复制网址</button></div></div>"
+    "<p class='tip'>凭据会保存在设备 NVS 中。配网热点为临时本地网络，请在可信环境中完成设置。</p>"
+    "<button>保存并重启</button></form><p id='status' class='tip'></p>"
     "<script>const n=document.getElementById('networks'),m=document.getElementById('manual'),"
     "mb=document.getElementById('manualBox'),s=document.getElementById('ssid'),st=document.getElementById('status');"
     "function changed(){mb.className=n.value==='__manual__'?'':'hidden'}n.onchange=changed;"
@@ -243,6 +260,9 @@ static const char SETUP_HTML[] =
     "const o=document.createElement('option');o.value='__manual__';o.textContent='其他 / 隐藏网络…';n.appendChild(o);"
     "st.textContent=a.length?'已找到 '+a.length+' 个网络':'未找到网络，请重新扫描或手动输入';changed()}"
     "catch(e){n.innerHTML='<option value=\"__manual__\">手动输入网络…</option>';st.textContent='扫描失败，请手动输入';changed()}}"
+    "function copyUrl(id){const v=document.getElementById(id).value;"
+    "if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(v).then(()=>alert('网址已复制，请在电脑浏览器打开'))}"
+    "else{const t=document.createElement('textarea');t.value=v;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove();alert('网址已复制，请在电脑浏览器打开')}}"
     "document.getElementById('form').onsubmit=e=>{s.value=n.value==='__manual__'?m.value:n.value;"
     "if(!s.value){e.preventDefault();alert('请选择或输入 Wi-Fi 名称')}};scan();</script></html>";
 
@@ -302,7 +322,7 @@ static esp_err_t scan_get(httpd_req_t *req)
 
 static esp_err_t setup_save(httpd_req_t *req)
 {
-    if(req->content_len <= 0 || req->content_len > 1400) {
+    if(req->content_len <= 0 || req->content_len > 2400) {
         return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "invalid form");
     }
     char *body = calloc(1, (size_t)req->content_len + 1);
@@ -317,21 +337,41 @@ static esp_err_t setup_save(httpd_req_t *req)
     char ssid[33] = {0};
     char password[65] = {0};
     char token[sizeof(s_token)] = {0};
-    bool valid = form_value(body, "ssid", ssid, sizeof(ssid)) && ssid[0];
+    char siliconflow_key[sizeof(s_siliconflow_api_key)] = {0};
+    bool has_ssid = form_value(body, "ssid", ssid, sizeof(ssid));
     form_value(body, "password", password, sizeof(password));
-    form_value(body, "token", token, sizeof(token));
+    bool has_token = form_value(body, "token", token, sizeof(token));
+    bool has_siliconflow_key = form_value(body, "siliconflow_key", siliconflow_key,
+                                          sizeof(siliconflow_key));
+    memset(body, 0, (size_t)req->content_len + 1);
     free(body);
-    if(!valid) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "SSID required");
+    trim_ascii_whitespace(ssid);
+    trim_ascii_whitespace(token);
+    trim_ascii_whitespace(siliconflow_key);
+    const char *validation_error = NULL;
+    if(!has_ssid || !ssid[0]) validation_error = "SSID required";
+    else if(!has_token || !token[0]) validation_error = "Stariver Token required";
+    else if(!has_siliconflow_key || !siliconflow_key[0]) {
+        validation_error = "SiliconFlow API Key required";
+    }
+    if(validation_error) {
+        memset(password, 0, sizeof(password));
+        memset(token, 0, sizeof(token));
+        memset(siliconflow_key, 0, sizeof(siliconflow_key));
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, validation_error);
+    }
 
     nvs_handle_t nvs = 0;
     esp_err_t err = nvs_open("passport", NVS_READWRITE, &nvs);
     if(err == ESP_OK) err = nvs_set_str(nvs, "ssid", ssid);
     if(err == ESP_OK) err = nvs_set_str(nvs, "password", password);
-    if(err == ESP_OK && token[0]) err = nvs_set_str(nvs, "token", token);
+    if(err == ESP_OK) err = nvs_set_str(nvs, "token", token);
+    if(err == ESP_OK) err = nvs_set_str(nvs, "sf_api_key", siliconflow_key);
     if(err == ESP_OK) err = nvs_commit(nvs);
     if(nvs) nvs_close(nvs);
     memset(password, 0, sizeof(password));
     memset(token, 0, sizeof(token));
+    memset(siliconflow_key, 0, sizeof(siliconflow_key));
     if(err != ESP_OK) return httpd_resp_send_500(req);
 
     httpd_resp_set_type(req, "text/html; charset=utf-8");
@@ -424,7 +464,9 @@ esp_err_t passport_wifi_connect(passport_wifi_status_cb_t cb, void *user)
     esp_event_handler_instance_register(WIFI_EVENT, ESP_EVENT_ANY_ID, wifi_event, NULL, NULL);
     esp_event_handler_instance_register(IP_EVENT, IP_EVENT_STA_GOT_IP, wifi_event, NULL, NULL);
 
-    if(!ssid[0]) return start_setup_portal();
+    if(!ssid[0] || !s_token[0] || !s_siliconflow_api_key[0]) {
+        return start_setup_portal();
+    }
 
     wifi_config_t station = {0};
     strlcpy((char *)station.sta.ssid, ssid, sizeof(station.sta.ssid));
@@ -450,6 +492,7 @@ esp_err_t passport_wifi_connect(passport_wifi_status_cb_t cb, void *user)
 bool passport_wifi_is_online(void) { return s_online; }
 bool passport_wifi_is_setup_mode(void) { return s_setup_mode; }
 const char *passport_wifi_stariver_token(void) { return s_token; }
+const char *passport_wifi_siliconflow_api_key(void) { return s_siliconflow_api_key; }
 
 void passport_wifi_reset_credentials(void)
 {
@@ -457,6 +500,8 @@ void passport_wifi_reset_credentials(void)
     if(nvs_open("passport", NVS_READWRITE, &nvs) == ESP_OK) {
         nvs_erase_key(nvs, "ssid");
         nvs_erase_key(nvs, "password");
+        nvs_erase_key(nvs, "token");
+        nvs_erase_key(nvs, "sf_api_key");
         nvs_commit(nvs);
         nvs_close(nvs);
     }

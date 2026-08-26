@@ -17,6 +17,7 @@ esp_err_t passport_wifi_connect(passport_wifi_status_cb_t cb, void *user);
 bool passport_wifi_is_online(void);
 bool passport_wifi_is_setup_mode(void);
 const char *passport_wifi_stariver_token(void);
+const char *passport_wifi_siliconflow_api_key(void);
 
-/* Erases only Passport Wi-Fi credentials, then restarts into setup mode. */
+/* Erases Wi-Fi and service credentials, then restarts into setup mode. */
 void passport_wifi_reset_credentials(void);

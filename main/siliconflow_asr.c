@@ -6,18 +6,12 @@
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "esp_partition.h"
+#include "passport_wifi.h"
 
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-#if __has_include("private_config.h")
-#include "private_config.h"
-#endif
-#ifndef PASSPORT_SILICONFLOW_API_KEY
-#define PASSPORT_SILICONFLOW_API_KEY ""
-#endif
 
 #define ASR_SAMPLE_RATE        16000
 #define ASR_CHUNK_BYTES        3200
@@ -171,8 +165,13 @@ static esp_err_t upload_and_transcribe(const esp_partition_t *partition,
     };
     esp_http_client_handle_t client = esp_http_client_init(&config);
     if(!client) return ESP_ERR_NO_MEM;
-    char authorization[160];
-    snprintf(authorization, sizeof(authorization), "Bearer %s", PASSPORT_SILICONFLOW_API_KEY);
+    const char *api_key = passport_wifi_siliconflow_api_key();
+    if(!api_key || !api_key[0]) {
+        esp_http_client_cleanup(client);
+        return ESP_ERR_INVALID_STATE;
+    }
+    char authorization[288];
+    snprintf(authorization, sizeof(authorization), "Bearer %s", api_key);
     char content_type[96];
     snprintf(content_type, sizeof(content_type), "multipart/form-data; boundary=%s", BOUNDARY);
     esp_http_client_set_header(client, "Authorization", authorization);
@@ -238,7 +237,8 @@ static esp_err_t upload_and_transcribe(const esp_partition_t *partition,
 
 bool passport_asr_is_configured(void)
 {
-    return PASSPORT_SILICONFLOW_API_KEY[0] != '\0';
+    const char *api_key = passport_wifi_siliconflow_api_key();
+    return api_key && api_key[0] != '\0';
 }
 
 esp_err_t passport_asr_transcribe(volatile bool *stop_requested,
@@ -254,7 +254,7 @@ esp_err_t passport_asr_transcribe(volatile bool *stop_requested,
        !error_message || error_capacity < 2) return ESP_ERR_INVALID_ARG;
     text[0] = error_message[0] = '\0';
     if(!passport_asr_is_configured()) {
-        set_message(error_message, error_capacity, "固件尚未配置硅基流动 API Key");
+        set_message(error_message, error_capacity, "请重新配网并填写硅基流动 API Key");
         return ESP_ERR_INVALID_STATE;
     }
     const esp_partition_t *partition = esp_partition_find_first(

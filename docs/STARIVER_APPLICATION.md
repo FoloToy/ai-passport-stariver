@@ -43,9 +43,26 @@ When no saved network is available, the Passport starts this setup access point:
   `http://192.168.4.1`
 
 Select a scanned 2.4 GHz Wi-Fi network and enter its password. Hidden networks
-can still be entered manually. The page can also replace the embedded Stariver
-token. The device restarts after saving. Long-press `DOWN` on the home screen to
-erase only the saved Wi-Fi credentials and return to setup mode.
+can still be entered manually. The setup page requires both a Stariver token
+and a SiliconFlow API key; the firmware validates both fields on the page and
+again in the HTTP handler before storing them in NVS. The device restarts after
+saving. Long-press `DOWN` on the home screen to erase the saved Wi-Fi and
+service credentials and return to setup mode.
+
+The captive page includes copyable acquisition URLs and recommends opening
+them on a computer so the phone can remain connected to the Passport setup AP:
+
+- Stariver token: open `https://stariver.me/`, sign in, then open the browser
+  developer tools and select **Application -> Local Storage ->
+  https://stariver.me -> accessToken**. Copy the value without surrounding
+  quotes.
+- SiliconFlow API key: open
+  `https://cloud.siliconflow.cn/account/ak`, sign in, create a key, and copy the
+  `sk-` value.
+
+Never send either value to another person. The setup access point and page are
+local and temporary but are not end-to-end encrypted, so provision only in a
+trusted physical environment.
 
 ## Controls
 
@@ -77,24 +94,23 @@ Result and daily-sign pages:
 - `UP` / `DOWN`: scroll
 - `OK`: return home
 
-## Private configuration
+## Credential storage
 
-`main/private_config.h` is intentionally ignored by Git. A private build may
-define `PASSPORT_DEFAULT_STARIVER_TOKEN` and
-`PASSPORT_SILICONFLOW_API_KEY` there. `private_config.example.h` contains the
-public empty template. Secrets are never logged or rendered. Create the single
-SiliconFlow key at `https://cloud.siliconflow.cn/account/ak`; it starts with
-`sk-` and is sent only as an HTTPS Bearer credential.
+The firmware image and source tree contain no service credentials. The setup
+portal stores the required Stariver token and SiliconFlow API key in the
+`passport` NVS namespace. Secrets are never logged or rendered. The Stariver
+token is sent only to `api.stariver.me`, and the SiliconFlow key is sent only as
+an HTTPS Bearer credential to `api.siliconflow.cn`.
 
 The ESP32-C3 has no hardware secure element in this repository's confirmed
-hardware contract. HTTPS protects credentials in transit, but a token embedded
-in firmware or stored in ordinary NVS can still be recovered by an attacker
+hardware contract. HTTPS protects credentials after the device joins the
+configured network, but a token stored in ordinary NVS can still be recovered by an attacker
 with physical flash access. Do not enable irreversible flash-encryption eFuses
 without a separate production provisioning plan.
 
 ## Voice-input architecture
 
-This private build selects exactly one provider adapter: SiliconFlow audio
+This build selects exactly one provider adapter: SiliconFlow audio
 transcription with `FunAudioLLM/SenseVoiceSmall`. The device records directly to
 the `audio_tmp` flash partition, then uses certificate-validated HTTPS multipart
 upload to `https://api.siliconflow.cn/v1/audio/transcriptions`. Recording is
@@ -102,9 +118,9 @@ limited to 30 seconds and the temporary partition is cleared after success,
 failure, or cancellation. Provider JSON is isolated inside the adapter; the UI
 only receives final recognized text or a user-readable error.
 
-The open-source tree contains empty credentials only. Each user builds a private
-binary with their own provider credentials; a shared developer key must never be
-committed or distributed.
+The open-source tree and community binary contain no credentials. Each user
+provisions their own credentials on the setup page; a shared developer key must
+never be committed or distributed.
 
 ## Validation
 

@@ -8,7 +8,7 @@ This fork turns FoloToy AI Passport into a standalone [Stariver](https://starive
 
 The application supports first-boot 2.4 GHz Wi-Fi setup, certificate-validated HTTPS, resumable SSE responses, battery status, and CJK result rendering designed for the ESP32-C3 memory budget. See [`docs/STARIVER_APPLICATION.md`](docs/STARIVER_APPLICATION.md) for the complete feature, controls, build, security, and on-device validation notes.
 
-No private credentials are included. Users provide their own Stariver token during Wi-Fi setup. Voice recognition additionally requires a personal SiliconFlow API key in the ignored `main/private_config.h`, followed by a private rebuild; never commit or distribute that file. The prebuilt community image therefore does not enable voice recognition by itself.
+No private credentials are included. During first-boot setup, users must provide both their own Stariver token and personal SiliconFlow API key. Both values are stored in device NVS and are never written to the source tree or firmware image. The community image can therefore enable voice recognition after provisioning without a private rebuild.
 
 This project is based on the open-source [FoloToy/ai-passport](https://github.com/FoloToy/ai-passport) hardware and BSP baseline. The application build is verified with ESP-IDF 5.5.3; physical-device validation remains separate.
 
