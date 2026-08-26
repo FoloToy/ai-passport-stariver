@@ -52,10 +52,9 @@ service credentials and return to setup mode.
 The captive page includes copyable acquisition URLs and recommends opening
 them on a computer so the phone can remain connected to the Passport setup AP:
 
-- Stariver token: open `https://stariver.me/`, sign in, then open the browser
-  developer tools and select **Application -> Local Storage ->
-  https://stariver.me -> accessToken**. Copy the value without surrounding
-  quotes.
+- Stariver token: open `https://stariver.me/` and sign in. Click the profile
+  picture in the upper-right corner, select **生成渡星河 CLI**, then copy the
+  generated code directly into the setup field.
 - SiliconFlow API key: open
   `https://cloud.siliconflow.cn/account/ak`, sign in, create a key, and copy the
   `sk-` value.

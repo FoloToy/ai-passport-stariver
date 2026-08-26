@@ -240,7 +240,7 @@ static const char SETUP_HTML[] =
     "<label>Wi-Fi 密码</label><input name='password' type='password' maxlength='64'>"
     "<div class='credential'><label>Stariver Token（必填）</label>"
     "<input name='token' type='password' maxlength='500' required autocomplete='off'>"
-    "<div class='tip'>建议复制下面的网址，在电脑浏览器打开并登录渡星河。按 F12 打开开发者工具，进入 Application/应用 → Local Storage → https://stariver.me，复制 accessToken 的值（不要复制引号）。不要把 Token 发给他人。</div>"
+    "<div class='tip'>建议复制下面的网址，在电脑浏览器打开渡星河官网并登录。点击右上角头像，再点击“生成渡星河 CLI”，将生成的代码原样复制到上方输入框。不要把 Token 发给他人。</div>"
     "<div class='urlrow'><input id='stariverUrl' value='https://stariver.me/' readonly>"
     "<button class='copy' type='button' onclick=\"copyUrl('stariverUrl')\">复制网址</button></div></div>"
     "<div class='credential'><label>SiliconFlow API Key（必填）</label>"
