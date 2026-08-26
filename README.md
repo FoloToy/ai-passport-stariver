@@ -1,5 +1,7 @@
 # FoloToy AI Passport
 
+![FoloToy AI Passport Stariver community cover](docs/assets/community-cover.png)
+
 English | [简体中文](README.zh_CN.md)
 
 ## Stariver AI Passport

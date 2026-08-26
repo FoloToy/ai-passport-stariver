@@ -1,5 +1,7 @@
 # FoloToy AI Passport
 
+![FoloToy AI Passport 渡星河社区封面](docs/assets/community-cover.png)
+
 [English](README.md) | 简体中文
 
 ## 渡星河 AI 工牌
